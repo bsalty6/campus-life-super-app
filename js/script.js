@@ -203,7 +203,35 @@ function renderMeals(meals) {
 /* =========================================================
    MAP PAGE: Leaflet map, study spot markers, list, and filter
    ========================================================= */
-function initMap() {
+   const FAVORITES_KEY = "campusFavoriteSpots";
+
+// Reads the saved favorites (a list of spot names). Returns an empty list if nothing is saved
+// or if the browser blocks localStorage.
+function getFavorites() {
+  try {
+    return JSON.parse(localStorage.getItem(FAVORITES_KEY)) || [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function isFavorite(name) {
+  return getFavorites().includes(name);
+}
+
+// Adds the spot to favorites if it isn't there, or removes it if it is
+function toggleFavorite(name) {
+  const favorites = getFavorites();
+  const updated = favorites.includes(name)
+    ? favorites.filter((fav) => fav !== name)
+    : [...favorites, name];
+  try {
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(updated));
+  } catch (error) {
+    console.error(error); // saving failed, but the rest of the page keeps working
+  }
+}
+  function initMap() {
   const mapDiv = document.getElementById("map");
   if (!mapDiv) return; // this page has no map div, so it isn't the map page
 
@@ -222,7 +250,15 @@ function initMap() {
   document.getElementById("noise-filter").addEventListener("change", () => applyFilter(entries, map));
   applyFilter(entries, map); // set the starting view
 
-  // TODO (later): "Save as favorite" with localStorage
+    // Favorite button: saves or removes the spot shown in the details panel
+  const favoriteButton = document.getElementById("favorite-btn");
+  favoriteButton.addEventListener("click", () => {
+    const name = favoriteButton.dataset.spot;
+    toggleFavorite(name);
+    updateFavoriteButton(name);
+    // Refresh the stars in the list
+    entries.forEach(({ spot, star }) => { star.hidden = !isFavorite(spot.name); });
+  });
 }
 
 // Creates the marker and the list item for one spot and returns them together
@@ -238,7 +274,20 @@ function createSpotEntry(spot, map) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "btn text-start w-100 py-2 px-3";
-  button.textContent = spot.name;
+  button.append(spot.name);
+
+  // A star that only shows when the spot is a favorite (screen readers hear "(favorite)")
+  const star = document.createElement("span");
+  star.className = "favorite-star ms-2";
+  star.hidden = !isFavorite(spot.name);
+  const starIcon = document.createElement("span");
+  starIcon.setAttribute("aria-hidden", "true");
+  starIcon.textContent = "\u2605";
+  const starText = document.createElement("span");
+  starText.className = "visually-hidden";
+  starText.textContent = "(favorite)";
+  star.append(starIcon, starText);
+  button.appendChild(star);
   button.addEventListener("click", () => {
     map.setView([spot.lat, spot.lon], 17); // zoom in on the spot
     marker.openPopup();
@@ -247,7 +296,7 @@ function createSpotEntry(spot, map) {
   item.appendChild(button);
   document.getElementById("spot-list").appendChild(item);
 
-  return { spot, marker, item };
+    return { spot, marker, item, star };
 }
 
 // Shows the markers and list items that match the filter and hides the rest
@@ -262,8 +311,19 @@ function applyFilter(entries, map) {
   });
 }
 
-// Fills the details panel under the map
+// Fills the details panel under the map and shows the favorite button for that spot
 function showDetails(spot) {
   document.getElementById("spot-details-text").textContent =
     `${spot.name}. Noise level: ${spot.noise}. Hours: ${spot.hours}.`;
+
+  const favoriteButton = document.getElementById("favorite-btn");
+  favoriteButton.dataset.spot = spot.name; // remember which spot the button is for
+  favoriteButton.hidden = false;
+  updateFavoriteButton(spot.name);
+}
+
+// Sets the favorite button's text to match whether the spot is saved
+function updateFavoriteButton(name) {
+  document.getElementById("favorite-btn").textContent =
+    isFavorite(name) ? "Remove from favorites" : "Save as favorite";
 }

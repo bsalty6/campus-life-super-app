@@ -70,3 +70,6 @@ h1, h2, h3 { color: var(--ink); font-weight: 800; }
   outline-offset: -3px;
   background: var(--sky);
 }
+/* Favorites */
+.favorite-star { color: var(--brick); font-weight: 800; }
+.details-panel .btn:focus-visible { outline-color: var(--ink); } /* yellow ring is faint on the light blue panel */
