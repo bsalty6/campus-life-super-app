@@ -216,49 +216,50 @@ function initMap() {
     attribution: "&copy; OpenStreetMap contributors"
   }).addTo(map);
 
-  // A layer group holds all the markers so they can be cleared and redrawn when the filter changes
-  const markerLayer = L.layerGroup().addTo(map);
-  const filter = document.getElementById("noise-filter");
+  // Build each marker and list item ONCE. The filter only shows or hides them afterward.
+  const entries = STUDY_SPOTS.map((spot) => createSpotEntry(spot, map));
 
-  // Redraw whenever the filter dropdown changes, and once when the page loads
-  filter.addEventListener("change", () => showSpots(map, markerLayer));
-  showSpots(map, markerLayer);
+  document.getElementById("noise-filter").addEventListener("change", () => applyFilter(entries, map));
+  applyFilter(entries, map); // set the starting view
 
   // TODO (later): "Save as favorite" with localStorage
 }
 
-// Draws a marker and a list item for every spot that matches the current filter.
-// The map and marker layer are passed in because initMap() is the one that creates them.
-function showSpots(map, markerLayer) {
-  const list = document.getElementById("spot-list");
+// Creates the marker and the list item for one spot and returns them together
+function createSpotEntry(spot, map) {
+  // Marker on the map: shows the name in a popup and updates the details panel when clicked
+  const marker = L.marker([spot.lat, spot.lon]);
+  marker.bindPopup(spot.name);
+  marker.on("click", () => showDetails(spot));
+
+  // List item: a real <button> so keyboard users can select a spot too
+  const item = document.createElement("li");
+  item.className = "list-group-item p-0";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn text-start w-100 py-2 px-3";
+  button.textContent = spot.name;
+  button.addEventListener("click", () => {
+    map.setView([spot.lat, spot.lon], 17); // zoom in on the spot
+    marker.openPopup();
+    showDetails(spot);
+  });
+  item.appendChild(button);
+  document.getElementById("spot-list").appendChild(item);
+
+  return { spot, marker, item };
+}
+
+// Shows the markers and list items that match the filter and hides the rest
+function applyFilter(entries, map) {
   const chosen = document.getElementById("noise-filter").value;
 
-  markerLayer.clearLayers(); // remove old markers
-  list.innerHTML = "";       // remove old list items
-
-  STUDY_SPOTS
-    .filter((spot) => chosen === "all" || spot.noise === chosen)
-    .forEach((spot) => {
-      // Marker on the map: shows the name in a popup and updates the details panel when clicked
-      const marker = L.marker([spot.lat, spot.lon]).addTo(markerLayer);
-      marker.bindPopup(spot.name);
-      marker.on("click", () => showDetails(spot));
-
-      // List item: a real <button> so keyboard users can select a spot too
-      const item = document.createElement("li");
-      item.className = "list-group-item p-0";
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "btn text-start w-100 py-2 px-3";
-      button.textContent = spot.name;
-      button.addEventListener("click", () => {
-        map.setView([spot.lat, spot.lon], 17); // zoom in on the spot
-        marker.openPopup();
-        showDetails(spot);
-      });
-      item.appendChild(button);
-      list.appendChild(item);
-    });
+  entries.forEach(({ spot, marker, item }) => {
+    const matches = chosen === "all" || spot.noise === chosen;
+    item.hidden = !matches; // hidden items are also skipped by keyboard Tab
+    if (matches) marker.addTo(map);
+    else marker.remove();
+  });
 }
 
 // Fills the details panel under the map
